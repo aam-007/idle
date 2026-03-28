@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idle — Reading</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F7F4EF;
+      --bg-card: #F0EDE7;
+      --ink: #1A1714;
+      --ink-soft: #6B6560;
+      --ink-muted: #A8A39E;
+      --accent: #8B6F4E;
+      --accent-light: #C9A97A;
+      --accent-warm: #E8D5B7;
+      --border: rgba(26,23,20,0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #171410;
+        --bg-card: #201D1A;
+        --ink: #EDE8E2;
+        --ink-soft: #9A948E;
+        --ink-muted: #5C5750;
+        --accent: #C9A97A;
+        --accent-light: #E8C98A;
+        --accent-warm: #2A2318;
+        --border: rgba(237,232,226,0.07);
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-font-smoothing: antialiased; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pageExit {
+      to { opacity: 0; transform: translateY(-8px); }
+    }
+    .page-exit { animation: pageExit 0.4s cubic-bezier(0.25,0.46,0.45,0.94) forwards; }
+
+    /* ── Page ── */
+    #timerPage {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 24px;
+    }
+
+    /* ── Top bar ── */
+    .timer-top {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 32px 0 0;
+      opacity: 0;
+      animation: fadeUp 0.6s 0.15s cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+    }
+    .timer-book-label { display: flex; flex-direction: column; gap: 4px; }
+    .now-reading-tag {
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+    .book-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.2rem;
+      color: var(--ink);
+      max-width: 280px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .timer-exit {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-family: 'DM Sans', sans-serif;
+      transition: color 0.2s;
+      padding: 8px 0;
+    }
+    .timer-exit:hover { color: var(--ink); }
+
+    /* ── Center ── */
+    .timer-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 36px;
+      opacity: 0;
+      animation: fadeUp 0.6s 0.3s cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+    }
+
+    /* ── SVG wrap ── */
+    .timer-svg-wrap {
+      position: relative;
+      width: 280px;
+      height: 175px;
+    }
+    #timerSvg { overflow: visible; display: block; }
+
+    .timer-display {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      white-space: nowrap;
+    }
+    .timer-count {
+      font-family: 'DM Serif Display', serif;
+      font-size: 3rem;
+      color: var(--ink);
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+    .timer-paused-label {
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-light);
+      margin-top: 6px;
+      height: 16px;
+    }
+
+    /* ── Ambient glow ── */
+    .ambient-glow {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 260px;
+      height: 100px;
+      border-radius: 130px 130px 0 0;
+      background: radial-gradient(ellipse at 50% 100%, var(--accent-warm) 0%, transparent 70%);
+      opacity: 0.55;
+      pointer-events: none;
+      animation: ambientPulse 4s ease-in-out infinite;
+    }
+    .ambient-glow.paused { animation-play-state: paused; opacity: 0.15; }
+    @keyframes ambientPulse {
+      0%, 100% { opacity: 0.3; }
+      50%       { opacity: 0.6; }
+    }
+
+    /* ── Message ── */
+    .session-message {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+      font-style: italic;
+      text-align: center;
+      transition: opacity 0.5s ease;
+      min-height: 22px;
+    }
+
+    /* ── Controls ── */
+    .timer-controls { display: flex; gap: 16px; align-items: center; }
+
+    .btn-pause {
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .btn-pause:hover { border-color: var(--ink-soft); transform: scale(1.05); }
+    .btn-pause svg { width: 18px; height: 18px; fill: var(--ink); }
+
+    .btn-done {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--ink); color: var(--bg);
+      font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 500;
+      padding: 14px 40px; border-radius: 100px; border: none; cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-done:hover { background: var(--accent); transform: translateY(-1px); }
+
+    /* ── Bottom spacer ── */
+    .timer-bottom {
+      padding-bottom: 48px;
+      opacity: 0;
+      animation: fadeUp 0.6s 0.45s cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+    }
+
+    /* ── Completion overlay ── */
+    #completionOverlay {
+      position: fixed; inset: 0;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 200; padding: 40px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.7s ease;
+    }
+    #completionOverlay.visible { opacity: 1; pointer-events: auto; }
+
+    .completion-inner {
+      max-width: 360px; text-align: center;
+      display: flex; flex-direction: column; gap: 20px; align-items: center;
+    }
+    .completion-mark {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: var(--accent-warm);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .completion-mark svg {
+      width: 24px; height: 24px; stroke: var(--accent); fill: none;
+      stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .completion-headline {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.2rem; color: var(--ink); font-style: italic; line-height: 1.1;
+    }
+    .completion-sub { font-size: 0.88rem; color: var(--ink-soft); line-height: 1.75; max-width: 280px; }
+    .completion-duration { font-family: 'DM Serif Display', serif; font-size: 1rem; color: var(--accent); }
+    .completion-actions { display: flex; gap: 14px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--ink); color: var(--bg);
+      font-family: 'DM Sans', sans-serif; font-size: 0.88rem; font-weight: 500;
+      padding: 13px 30px; border-radius: 100px; border: none; cursor: pointer;
+      transition: all 0.2s ease; text-decoration: none;
+    }
+    .btn-primary:hover { background: var(--accent); }
+
+    .btn-secondary {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; color: var(--ink-soft);
+      border: 1.5px solid var(--border);
+      font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 500;
+      padding: 12px 28px; border-radius: 100px; cursor: pointer;
+      transition: all 0.2s ease; text-decoration: none;
+    }
+    .btn-secondary:hover { border-color: var(--ink-soft); color: var(--ink); }
+
+    /* ── No-session fallback ── */
+    #noSession {
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh; gap: 20px; text-align: center; padding: 40px;
+    }
+    #noSession h2 { font-family: 'DM Serif Display', serif; font-size: 1.8rem; color: var(--ink); }
+    #noSession p  { font-size: 0.9rem; color: var(--ink-muted); font-style: italic; }
+  </style>
+</head>
+<body>
+
+<!-- Fallback when no active session -->
+<div id="noSession">
+  <h2>Nothing to read yet.</h2>
+  <p>Head home to pick up a book.</p>
+  <a href="index.html" class="btn-primary" style="margin-top:8px">Go home</a>
+</div>
+
+<!-- Completion overlay -->
+<div id="completionOverlay">
+  <div class="completion-inner">
+    <div class="completion-mark">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <h2 class="completion-headline" id="completionHeadline">You showed up.</h2>
+    <p class="completion-sub" id="completionSub"></p>
+    <span class="completion-duration" id="completionDuration"></span>
+    <div class="completion-actions">
+      <button class="btn-primary" id="backHomeBtn">Back home</button>
+      <a href="stats.html" class="btn-secondary">View stats</a>
+    </div>
+  </div>
+</div>
+
+<!-- Timer page -->
+<div id="timerPage">
+
+  <div class="timer-top">
+    <div class="timer-book-label">
+      <span class="now-reading-tag">Now reading</span>
+      <span class="book-title" id="bookTitle">—</span>
+    </div>
+    <button class="timer-exit" id="exitBtn">✕ Exit</button>
+  </div>
+
+  <div class="timer-center">
+
+    <div class="timer-svg-wrap">
+      <div class="ambient-glow" id="ambientGlow"></div>
+
+      <svg id="timerSvg" width="280" height="160" viewBox="0 0 280 160">
+        <!-- Track -->
+        <path
+          d="M 20 150 A 120 120 0 0 1 260 150"
+          fill="none"
+          stroke="var(--border)"
+          stroke-width="5"
+          stroke-linecap="round"
+        />
+        <!-- Progress -->
+        <path
+          id="progressPath"
+          d="M 20 150 A 120 120 0 0 1 260 150"
+          fill="none"
+          stroke="#C9A97A"
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-dasharray="377"
+          stroke-dashoffset="377"
+        />
+        <!-- Thumb -->
+        <circle id="thumbDot" cx="20" cy="150" r="5.5" fill="#C9A97A"/>
+      </svg>
+
+      <div class="timer-display">
+        <div class="timer-count" id="timerCount">0:00</div>
+        <div class="timer-paused-label" id="pausedLabel"></div>
+      </div>
+    </div>
+
+    <p class="session-message" id="sessionMessage">Focus. The page is waiting.</p>
+
+    <div class="timer-controls">
+      <button class="btn-pause" id="pauseBtn" title="Pause / Resume">
+        <svg id="pauseIcon" viewBox="0 0 24 24">
+          <rect x="6" y="4" width="4" height="16" rx="1.5"/>
+          <rect x="14" y="4" width="4" height="16" rx="1.5"/>
+        </svg>
+        <svg id="playIcon" viewBox="0 0 24 24" style="display:none">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+      </button>
+      <button class="btn-done" id="doneBtn">Done</button>
+    </div>
+
+  </div>
+
+  <div class="timer-bottom"></div>
+</div>
+
+<script>
+// ─── Storage helpers ──────────────────────────────────────────────────────
+const DB_KEY      = 'idle_data';
+const SESSION_KEY = 'idle_active_session';
+
+function getData() {
+  try { return JSON.parse(localStorage.getItem(DB_KEY)) || { name: null, sessions: [] }; }
+  catch { return { name: null, sessions: [] }; }
+}
+function saveData(d) { localStorage.setItem(DB_KEY, JSON.stringify(d)); }
+function addSession(s) { const d = getData(); d.sessions.push(s); saveData(d); }
+
+function loadActiveSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)); }
+  catch { return null; }
+}
+function saveActiveSession(d) { localStorage.setItem(SESSION_KEY, JSON.stringify(d)); }
+function clearActiveSession() { localStorage.removeItem(SESSION_KEY); }
+
+function todayKey()     { return new Date().toISOString().slice(0, 10); }
+function getTimeOfDay() { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; }
+function formatDuration(sec) {
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  if (m === 0) return s + 's';
+  if (s === 0) return m + 'm';
+  return m + 'm ' + s + 's';
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────
+const active = loadActiveSession();
+
+if (!active) {
+  document.getElementById('timerPage').style.display    = 'none';
+  document.getElementById('completionOverlay').style.display = 'none';
+  document.getElementById('noSession').style.display    = 'flex';
+} else {
+  document.getElementById('noSession').style.display = 'none';
+  initTimer(active);
+}
+
+// ─── Timer init ───────────────────────────────────────────────────────────
+function initTimer(session) {
+  const bookTitleEl  = document.getElementById('bookTitle');
+  const timerCountEl = document.getElementById('timerCount');
+  const pausedLabel  = document.getElementById('pausedLabel');
+  const progressPath = document.getElementById('progressPath');
+  const thumbDot     = document.getElementById('thumbDot');
+  const ambientGlow  = document.getElementById('ambientGlow');
+  const sessionMsg   = document.getElementById('sessionMessage');
+  const pauseIcon    = document.getElementById('pauseIcon');
+  const playIcon     = document.getElementById('playIcon');
+
+  bookTitleEl.textContent = session.book || '—';
+
+  // Recover elapsed time robustly
+  let elapsed = 0;
+  if (typeof session.elapsed === 'number' && session.elapsed >= 0) {
+    elapsed = session.elapsed;
+  } else if (session.start) {
+    elapsed = Math.max(0, Math.floor((Date.now() - Number(session.start)) / 1000));
+  }
+
+  let isRunning  = true;
+  let intervalId = null;
+
+  // Arc: semi-circle from (20,150) to (260,150), center (140,150), r=120
+  // Arc length = π × r = 376.99…
+  const ARC_LEN    = Math.PI * 120;
+  const TARGET_SEC = 25 * 60; // 25 min = full arc
+
+  const MESSAGES = [
+    [0,  'Focus. The page is waiting.'],
+    [2,  'Settling in\u2026'],
+    [5,  "You're here. That's the hard part."],
+    [10, 'In the rhythm now.'],
+    [15, 'Fifteen minutes of your life, well spent.'],
+    [20, 'Deep in it.'],
+    [25, "You've been reading for 25 minutes."],
+    [30, 'Thirty minutes. Remarkable.'],
+    [45, 'An hour approaches.'],
+    [60, 'A full hour. Rare and beautiful.'],
+  ];
+
+  // Color ramp [minutes, [r,g,b]]
+  const COLOR_STOPS = [
+    [0,  [201, 169, 122]],
+    [10, [166, 124,  82]],
+    [20, [139,  94,  60]],
+    [30, [ 92, 122,  92]],
+  ];
+
+  function arcColor(sec) {
+    const m = sec / 60;
+    for (let i = 0; i < COLOR_STOPS.length - 1; i++) {
+      const [t0, c0] = COLOR_STOPS[i];
+      const [t1, c1] = COLOR_STOPS[i + 1];
+      if (m >= t0 && m <= t1) {
+        const t = (m - t0) / (t1 - t0);
+        const r = Math.round(c0[0] + t * (c1[0] - c0[0]));
+        const g = Math.round(c0[1] + t * (c1[1] - c0[1]));
+        const b = Math.round(c0[2] + t * (c1[2] - c0[2]));
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+      }
+    }
+    const last = COLOR_STOPS[COLOR_STOPS.length - 1][1];
+    return 'rgb(' + last.join(',') + ')';
+  }
+
+  // Thumb XY on the arc
+  function thumbXY(fraction) {
+    const angle = Math.PI * (1 - fraction); // π → 0 as fraction 0 → 1
+    const cx = 140, cy = 150, r = 120;
+    return {
+      x: cx + r * Math.cos(angle),
+      y: cy - r * Math.sin(angle),
+    };
+  }
+
+  let lastMsgIdx   = -1;
+  let lastColorBkt = -999;
+
+  function tick() {
+    elapsed++;
+    saveActiveSession(Object.assign({}, session, { elapsed: elapsed }));
+    redraw();
+  }
+
+  function redraw() {
+    // Clock
+    const m = Math.floor(elapsed / 60);
+    const s = elapsed % 60;
+    timerCountEl.textContent = m + ':' + String(s).padStart(2, '0');
+
+    // Arc
+    const frac   = Math.min(elapsed / TARGET_SEC, 1);
+    const offset = ARC_LEN * (1 - frac);
+    progressPath.setAttribute('stroke-dashoffset', offset.toFixed(2));
+
+    // Thumb
+    const p = thumbXY(frac);
+    thumbDot.setAttribute('cx', p.x.toFixed(2));
+    thumbDot.setAttribute('cy', p.y.toFixed(2));
+
+    // Color (update every 10 s)
+    const bkt = Math.floor(elapsed / 10);
+    if (bkt !== lastColorBkt) {
+      lastColorBkt = bkt;
+      const col = arcColor(elapsed);
+      progressPath.setAttribute('stroke', col);
+      thumbDot.setAttribute('fill', col);
+    }
+
+    // Milestone message
+    const mins = Math.floor(elapsed / 60);
+    for (let i = MESSAGES.length - 1; i >= 0; i--) {
+      if (mins >= MESSAGES[i][0]) {
+        if (i !== lastMsgIdx) {
+          lastMsgIdx = i;
+          sessionMsg.style.opacity = '0';
+          const txt = MESSAGES[i][1];
+          setTimeout(function() {
+            sessionMsg.textContent  = txt;
+            sessionMsg.style.opacity = '1';
+          }, 350);
+        }
+        break;
+      }
+    }
+  }
+
+  function startTick() { intervalId = setInterval(tick, 1000); }
+  function stopTick()  { clearInterval(intervalId); intervalId = null; }
+
+  // Pause / Resume
+  document.getElementById('pauseBtn').addEventListener('click', function() {
+    if (isRunning) {
+      stopTick();
+      isRunning = false;
+      pauseIcon.style.display = 'none';
+      playIcon.style.display  = 'block';
+      pausedLabel.textContent = 'Paused';
+      ambientGlow.classList.add('paused');
+    } else {
+      startTick();
+      isRunning = true;
+      pauseIcon.style.display = 'block';
+      playIcon.style.display  = 'none';
+      pausedLabel.textContent = '';
+      ambientGlow.classList.remove('paused');
+    }
+  });
+
+  // Done
+  function finish() {
+    stopTick();
+    isRunning = false;
+    const s = {
+      book:      session.book,
+      start:     session.startISO || new Date(Number(session.start)).toISOString(),
+      end:       new Date().toISOString(),
+      duration:  elapsed,
+      timeOfDay: session.timeOfDay || getTimeOfDay(),
+      date:      session.date      || todayKey(),
+    };
+    addSession(s);
+    clearActiveSession();
+    showCompletion(s);
+  }
+
+  document.getElementById('doneBtn').addEventListener('click', finish);
+
+  document.getElementById('exitBtn').addEventListener('click', function() {
+    if (elapsed > 30) {
+      finish();
+    } else {
+      clearActiveSession();
+      document.getElementById('timerPage').classList.add('page-exit');
+      setTimeout(function() { window.location.href = 'index.html'; }, 380);
+    }
+  });
+
+  function showCompletion(s) {
+    var headlines = ['You showed up.','Session complete.','Time, well spent.','Well done.','There it is.'];
+    var subs      = [
+      'The act of sitting down is the act of showing up.',
+      'No streak required. You read. That is enough.',
+      'Every page \u2014 a small act of care for yourself.',
+    ];
+    document.getElementById('completionHeadline').textContent = headlines[Math.floor(Math.random() * headlines.length)];
+    document.getElementById('completionSub').textContent      = subs[Math.floor(Math.random() * subs.length)];
+    document.getElementById('completionDuration').textContent = formatDuration(s.duration) + ' with \u201c' + s.book + '\u201d';
+    document.getElementById('completionOverlay').classList.add('visible');
+  }
+
+  document.getElementById('backHomeBtn').addEventListener('click', function() {
+    window.location.href = 'index.html';
+  });
+
+  // Go
+  redraw();
+  startTick();
+}
+</script>
+</body>
+</html>

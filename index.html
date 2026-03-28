@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idle</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .home-container {
+      width: 100%;
+      max-width: 480px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 48px;
+    }
+
+    /* ── Onboarding overlay ── */
+    #onboarding {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 32px;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    #onboarding.hidden {
+      opacity: 0;
+      transform: scale(0.98);
+      pointer-events: none;
+    }
+
+    .onboarding-inner {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .onboarding-logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2rem;
+      color: var(--ink);
+      letter-spacing: 0.06em;
+    }
+
+    .onboarding-prompt {
+      font-size: 1.35rem;
+      font-weight: 300;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .onboarding-prompt em {
+      font-family: 'DM Serif Display', serif;
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .onboarding-form {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Greeting ── */
+    .greeting-block {
+      margin-top: 48px;
+      margin-bottom: 40px;
+    }
+
+    .greeting-main {
+      font-size: 2rem;
+      font-weight: 400;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .greeting-sub {
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+      margin-top: 8px;
+      font-weight: 300;
+    }
+
+    /* ── Today's stats preview ── */
+    .stats-preview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-card .value {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.8rem;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    .stat-card .label {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    /* ── Reading input block ── */
+    .intent-block {
+      flex: 1;
+    }
+
+    .intent-prompt {
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 16px;
+    }
+
+    .book-input-wrap {
+      position: relative;
+    }
+
+    .book-input {
+      font-size: 1.25rem;
+      font-weight: 300;
+      padding: 12px 0;
+      border-bottom: 1.5px solid var(--border);
+      transition: border-color 0.25s ease;
+    }
+
+    .book-input:focus {
+      border-bottom-color: var(--accent);
+    }
+
+    .input-hint {
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+      margin-top: 8px;
+      height: 18px;
+      transition: opacity 0.2s ease;
+    }
+
+    /* ── Start button ── */
+    .start-wrap {
+      margin-top: 40px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .start-btn {
+      font-size: 0.9rem;
+      padding: 15px 40px;
+      border-radius: 100px;
+    }
+
+    /* ── Last session note ── */
+    .last-session-note {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+
+    /* ── Empty state ── */
+    .empty-hint {
+      margin-top: 60px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.85rem;
+      font-style: italic;
+      line-height: 1.8;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Onboarding ── -->
+<div id="onboarding">
+  <div class="onboarding-inner">
+    <div class="onboarding-logo">idle.</div>
+    <p class="onboarding-prompt">
+      Before we begin —<br>
+      <em>what should I call you?</em>
+    </p>
+    <div class="onboarding-form">
+      <input
+        type="text"
+        id="nameInput"
+        class="input"
+        placeholder="Your name"
+        autocomplete="off"
+        maxlength="40"
+      />
+      <button class="btn btn-primary" id="nameSubmit" style="align-self:flex-start">
+        Begin
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main App ── -->
+<main class="page" id="mainPage" style="animation-delay:0.1s">
+  <nav class="nav">
+    <span class="nav-logo">idle.</span>
+    <div class="nav-links">
+      <a href="index.html" class="nav-link active">home</a>
+      <a href="stats.html" class="nav-link" id="statsLink">reflect</a>
+    </div>
+  </nav>
+
+  <div class="home-container stagger">
+
+    <!-- Greeting -->
+    <div class="greeting-block">
+      <h1 class="greeting-main" id="greetingMain">Good morning.</h1>
+      <p class="greeting-sub" id="greetingSub"></p>
+    </div>
+
+    <!-- Stats preview -->
+    <div class="stats-preview" id="statsPreview">
+      <div class="stat-card">
+        <div class="value" id="todayTime">—</div>
+        <div class="label">Today</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" id="lastSession">—</div>
+        <div class="label">Last session</div>
+      </div>
+    </div>
+
+    <!-- Intent / Book input -->
+    <div class="intent-block">
+      <p class="intent-prompt" id="intentPrompt">What are you reading this morning?</p>
+      <div class="book-input-wrap">
+        <input
+          type="text"
+          id="bookInput"
+          class="input book-input"
+          placeholder="Book title, article, anything…"
+          autocomplete="off"
+          maxlength="120"
+        />
+      </div>
+      <p class="input-hint" id="inputHint"></p>
+
+      <div class="start-wrap">
+        <button class="btn btn-primary start-btn" id="startBtn">Begin reading</button>
+        <span class="last-session-note" id="lastBook"></span>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script src="idle.js"></script>
+<script>
+  // ── Boot ──────────────────────────────────────────────────────────────
+
+  const onboarding = document.getElementById('onboarding');
+  const mainPage   = document.getElementById('mainPage');
+  const nameInput  = document.getElementById('nameInput');
+  const nameSubmit = document.getElementById('nameSubmit');
+
+  function boot() {
+    const name = getName();
+    if (!name) {
+      // Show onboarding
+      mainPage.style.display = 'none';
+      onboarding.style.display = 'flex';
+      nameInput.focus();
+    } else {
+      onboarding.style.display = 'none';
+      mainPage.style.display   = 'flex';
+      populateHome(name);
+    }
+  }
+
+  // ── Onboarding submit ────────────────────────────────────────────────
+
+  function submitName() {
+    const val = nameInput.value.trim();
+    if (!val) { nameInput.focus(); return; }
+    setName(val);
+    onboarding.classList.add('hidden');
+    setTimeout(() => {
+      onboarding.style.display = 'none';
+      mainPage.style.display   = 'flex';
+      populateHome(val);
+    }, 600);
+  }
+
+  nameSubmit.addEventListener('click', submitName);
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+
+  // ── Populate home ────────────────────────────────────────────────────
+
+  function populateHome(name) {
+    const [main, sub] = buildGreeting(name);
+    document.getElementById('greetingMain').textContent = main;
+    document.getElementById('greetingSub').textContent  = sub;
+
+    // Stats preview
+    const todaySec = getTotalToday();
+    document.getElementById('todayTime').textContent =
+      todaySec > 0 ? formatDuration(todaySec) : '—';
+
+    const last = getLastSession();
+    document.getElementById('lastSession').textContent =
+      last ? formatDuration(last.duration) : '—';
+
+    // Intent prompt
+    const tod = getTimeOfDay();
+    const prompts = {
+      morning:   'What are you reading this morning?',
+      afternoon: 'What are you reading this afternoon?',
+      evening:   'What are you reading this evening?',
+    };
+    document.getElementById('intentPrompt').textContent = prompts[tod];
+
+    // Prefill last book hint
+    if (last?.book) {
+      document.getElementById('lastBook').textContent = `Last: ${last.book}`;
+    }
+  }
+
+  // ── Start session ────────────────────────────────────────────────────
+
+  const bookInput = document.getElementById('bookInput');
+  const startBtn  = document.getElementById('startBtn');
+  const inputHint = document.getElementById('inputHint');
+
+  bookInput.addEventListener('input', () => {
+    inputHint.textContent = '';
+  });
+
+  startBtn.addEventListener('click', () => {
+    const book = bookInput.value.trim();
+    if (!book) {
+      inputHint.textContent = 'Give it a name — even "something" works.';
+      bookInput.focus();
+      return;
+    }
+
+    // Persist the active session start
+    saveActiveSession({
+      book,
+      start: Date.now(),
+      startISO: new Date().toISOString(),
+      timeOfDay: getTimeOfDay(),
+      date: todayKey(),
+    });
+
+    navigateTo('timer.html');
+  });
+
+  // ── Init ─────────────────────────────────────────────────────────────
+  boot();
+</script>
+</body>
+</html>
